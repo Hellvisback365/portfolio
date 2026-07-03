@@ -4,21 +4,22 @@ Specifica tecnica dell'architettura attuale. Single source of truth: in caso di 
 
 ## Stack
 - **Framework:** Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4.
-- **AI SDK:** core `ai` v6 (`streamText`, `generateText`, `createUIMessageStream`, data parts); pacchetti `@ai-sdk/*` v3 (`@ai-sdk/groq`, `@ai-sdk/react`).
-- **LLM (Groq-only, LPU):** `llama-3.3-70b-versatile` (generazione), `llama-3.1-8b-instant` (planner). Configurati in `src/lib/rag/providers.ts`. Nessun provider runtime alternativo.
+- **AI SDK:** core `ai` v6 (`streamText`, `generateObject`, `createUIMessageStream`, data parts); pacchetti `@ai-sdk/*` v3 (`@ai-sdk/groq`, `@ai-sdk/react`).
+- **LLM (Groq-only, LPU):** `openai/gpt-oss-120b` (generazione), `openai/gpt-oss-20b` (planner e suggestions, con **structured outputs nativi** `json_schema` strict). Configurati in `src/lib/rag/providers.ts`. Nessun provider runtime alternativo. *(I precedenti `llama-3.3-70b-versatile` / `llama-3.1-8b-instant` sono stati deprecati da Groq il 2026-06-17, shutdown 2026-08-16.)*
 - **Stato/3D:** Zustand (canale UI + canali transienti scroll/puntatore), React Three Fiber, Lenis, Framer Motion.
 - **Voce:** Web Speech API nativa (STT `useSpeechRecognition` + TTS `useSpeechSynthesis`), zero dipendenze esterne.
-- **Infra:** Vercel (serverless Node), Upstash Ratelimit (con mock no-op se le chiavi mancano), Langfuse (solo feedback).
+- **Infra:** Vercel (serverless Node), Upstash Ratelimit (con mock no-op se le chiavi mancano), Langfuse (solo feedback), **Vercel BotID** (Basic) su chat/suggestions/feedback.
+- **Superficie agentica:** server **MCP** pubblico `/api/mcp` (`mcp-handler`, Streamable HTTP stateless, 5 tool read-only sui dati statici + BM25, rate-limited, nessuna chiamata LLM) + **`/llms.txt`** force-static generato da `projects.ts`/`about.ts`/`skills.ts`.
 
 ## Copilot agentico (pipeline per richiesta)
 1. Il client (`useCopilotChat`) calcola l'embedding della query **nel browser** via Web Worker (`worker.ts`, transformers.js, `multilingual-e5-small`); budget 1,5 s, altrimenti invia `null` e il server lavora in BM25-only. La chat non blocca mai sull'embedding.
 2. `POST /api/chat` riceve `{ messages, queryVector? }` (validato con Zod).
-3. **Fase 1 — Planner** (`generateText`, modello 8B, JSON-only, timeout 3,5 s): decide `intent` (`smalltalk` | `portfolio`), **1–3 query di ricerca autonome** (decomposizione agentica delle domande multi-parte) e l'azione UI (`navigateToSection` | `showProject` | `showSkillsRadar` | `none`). L'output è estratto con `parseLLMJSON` e **validato con `plannerSchema.safeParse`**; in caso di fallimento si usa un default sicuro (cerca l'ultima domanda dell'utente, nessuna azione UI).
+3. **Fase 1 — Planner** (`generateObject`, `gpt-oss-20b`, structured outputs nativi, timeout 3,5 s): decide `intent` (`smalltalk` | `portfolio`), **1–3 query di ricerca autonome** (decomposizione agentica delle domande multi-parte) e l'azione UI (`navigateToSection` | `showProject` | `showSkillsRadar` | `none`). Il JSON è **garantito valido per costruzione** dal constrained decoding (`json_schema` strict); in caso di errore/timeout si usa un default sicuro (cerca l'ultima domanda dell'utente, nessuna azione UI). `reasoningEffort: 'low'` per proteggere TTFB e budget token.
 4. **Esecuzione**: per ogni query pianificata si emette una data part **`data-search`** (traccia "reasoning" in chat) e si esegue il **retrieval ibrido** = BM25 Okapi + Cosine Similarity (sul `queryVector`) fusi con **Reciprocal Rank Fusion (RRF)**, più diversity cap per documento (`MAX_PER_DOC`). Le fonti sono **deduplicate** e pubblicate una sola volta come **`data-sources`** (chip nella UI). L'azione UI è emessa come **`data-uiAction`** e pilota la scena 3D / i widget in chat.
-5. **Fase 2 — `streamText` (70B) SENZA strumenti**: genera la risposta in streaming sul contesto raccolto.
+5. **Fase 2 — `streamText` (`gpt-oss-120b`) SENZA strumenti**: genera la risposta in streaming sul contesto raccolto (structured outputs e streaming sono mutuamente esclusivi su Groq, quindi l'answer resta a testo libero).
 
-### Perché un planner JSON e non il function-calling nativo (scelta deliberata)
-Il tool-calling nativo è **inaffidabile su Groq/Llama-3.3**: il modello emette spesso tool-call malformate (gli argomenti finiscono nel nome, formato `<function=nome{...}>`) che l'API Groq rifiuta — sia in `streamText` sia in `generateText`. La pipeline ottiene quindi lo stesso comportamento agentico (multi-query + controllo della scena) tramite **output JSON strutturato**, robusto al 100%. La retrieval ibrida è incapsulata ma **identica** alla precedente: nessuna regressione di qualità.
+### Perché un planner a structured outputs e non il function-calling nativo (scelta deliberata)
+Storia: il tool-calling nativo era **inaffidabile su Groq/Llama-3.3** (tool-call malformate `<function=nome{...}>` che l'API rifiutava), e quei modelli non supportavano `response_format: json_schema` → il planner usava `generateText` + `parseLLMJSON`. Con la migrazione ai **gpt-oss** (luglio 2026) il planner usa gli **structured outputs nativi** (`generateObject`, constrained decoding a livello token): JSON valido al 100% per costruzione, stesso comportamento agentico (multi-query + controllo della scena), zero parsing euristico. La retrieval ibrida è invariata.
 
 ## Reranker — escluso in produzione (scelta deliberata)
 Un Cross-Encoder (`ms-marco-MiniLM`) è stato valutato e benchmarkato in locale: migliora le metriche, ma su Vercel serverless causa cold-start di 3–10 s (ONNX Runtime Node + peso del modello). Dato il corpus ridotto (~18 chunk), la produzione usa il solo **Hybrid (BM25 + Semantic + RRF)**. La riga reranker resta nel benchmark a scopo comparativo. *(Altre ottimizzazioni valutate ed escluse — WebGPU/TSL, voice cloning, ecc.: vedi `README.md`.)*
