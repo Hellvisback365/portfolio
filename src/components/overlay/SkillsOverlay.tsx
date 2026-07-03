@@ -19,7 +19,7 @@ export default function SkillsOverlay() {
     visible: (i: number) => ({
       opacity: 1,
       filter: 'blur(0px)',
-      transition: { delay: i * 0.15, duration: 0.8, ease: "easeOut" },
+      transition: { delay: i * 0.15, duration: 0.8, ease: 'easeOut' as const },
     }),
   };
 

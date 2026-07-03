@@ -40,8 +40,8 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
       opacity: 1, 
       scale: 1, 
       y: 0,
-      transition: { 
-        type: 'spring',
+      transition: {
+        type: 'spring' as const,
         stiffness: 300,
         damping: 25
       }
