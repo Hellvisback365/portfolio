@@ -33,3 +33,29 @@ export const feedbackRatelimit = redis
   : {
       limit: async () => ({ success: true, limit: 10, remaining: 9, reset: 0 }),
     };
+
+// Limiter per il server MCP pubblico (/api/mcp): tool read-only senza costi
+// LLM, ma un agente in loop può martellarlo — finestra generosa ma chiusa.
+export const mcpRatelimit = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(30, '60 s'),
+      analytics: false,
+      prefix: '@upstash/ratelimit/mcp',
+    })
+  : {
+      limit: async () => ({ success: true, limit: 30, remaining: 29, reset: 0 }),
+    };
+
+// Limiter dedicato per /api/suggestions: chiama un LLM ad ogni GET, quindi va
+// protetto dal denial-of-wallet anche se è meno "caldo" della chat.
+export const suggestionsRatelimit = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(8, '60 s'),
+      analytics: false,
+      prefix: '@upstash/ratelimit/suggestions',
+    })
+  : {
+      limit: async () => ({ success: true, limit: 10, remaining: 9, reset: 0 }),
+    };

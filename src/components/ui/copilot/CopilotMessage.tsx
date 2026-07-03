@@ -2,17 +2,23 @@ import { type ReactNode } from 'react';
 import { FiThumbsUp, FiThumbsDown, FiSearch } from 'react-icons/fi';
 import ProjectCard from '@/components/ui/rag/ProjectCard';
 import SkillsRadar from '@/components/ui/rag/SkillsRadar';
-import type { UIMessage } from 'ai';
+import type { CopilotUIMessage } from '@/lib/rag/copilot-message';
 
-type AnyPart = { type: string } & Record<string, unknown>;
+type CopilotPart = CopilotUIMessage['parts'][number];
 
 interface CopilotMessageProps {
-  message: UIMessage;
-  messages: UIMessage[];
+  message: CopilotUIMessage;
+  messages: CopilotUIMessage[];
   flyToSection: (section: string) => void;
   setCopilotOpen: (open: boolean) => void;
   feedbackGiven: Record<string, boolean>;
   onFeedback: (messageId: string, score: number, aiResponseText: string, userQuestionText: string) => void;
+  isEn: boolean;
+  /** Invia una domanda di follow-up (stessa pipeline dell'input). */
+  onAsk: (question: string) => void;
+  /** Chips di follow-up solo sull'ultimo messaggio a stream concluso. */
+  isLast: boolean;
+  busy: boolean;
 }
 
 function renderMarkdownBold(text: string) {
@@ -34,27 +40,35 @@ export default function CopilotMessage({
   flyToSection,
   setCopilotOpen,
   feedbackGiven,
-  onFeedback
+  onFeedback,
+  isEn,
+  onAsk,
+  isLast,
+  busy
 }: CopilotMessageProps) {
-  const renderPart = (part: AnyPart, index: number): ReactNode => {
+  const renderPart = (part: CopilotPart, index: number): ReactNode => {
     const key = `${message.id}-${index}`;
     switch (part.type) {
       // Traccia "reasoning" dell'agente: la ricerca nel portfolio.
       // Gli altri tool (navigazione/widget) sono resi da data-uiAction.
       case 'data-search': {
-        const q = (part.data as { query?: string } | undefined)?.query;
+        const q = part.data?.query;
         return (
           <div
             key={key + '-search'}
             className="flex items-center gap-2 font-mono text-[10px] text-white/40"
           >
             <FiSearch className="h-3 w-3 shrink-0 text-accent-soft" />
-            <span className="truncate">{q ? `ricerca: «${q}»` : 'ricerca nel portfolio…'}</span>
+            <span className="truncate">
+              {q
+                ? (isEn ? `search: «${q}»` : `ricerca: «${q}»`)
+                : (isEn ? 'searching the portfolio…' : 'ricerca nel portfolio…')}
+            </span>
           </div>
         );
       }
       case 'text': {
-        const clean = (part.text as string).trim();
+        const clean = part.text.trim();
         return clean ? (
           <p key={key + '-text'} className="whitespace-pre-wrap break-words leading-relaxed">
             {renderMarkdownBold(clean)}
@@ -62,7 +76,7 @@ export default function CopilotMessage({
         ) : null;
       }
       case 'data-uiAction': {
-        const embeddedAction = part.data as { action?: string; target?: string } | undefined;
+        const embeddedAction = part.data;
         if (!embeddedAction) return null;
 
         if (embeddedAction.action === 'showProject' && embeddedAction.target) {
@@ -81,18 +95,20 @@ export default function CopilotMessage({
         } else if (embeddedAction.action === 'navigateToSection' && embeddedAction.target) {
           return (
             <p key={key + '-widget'} className="font-mono text-[11px] text-accent-soft mt-2">
-              → ti porto alla sezione {embeddedAction.target}
+              {isEn
+                ? `→ taking you to the ${embeddedAction.target} section`
+                : `→ ti porto alla sezione ${embeddedAction.target}`}
             </p>
           );
         }
         return null;
       }
       case 'data-sources': {
-        const sources = part.data as Array<{ title?: string; tag?: string }>;
+        const sources = part.data;
         if (!sources || sources.length === 0) return null;
         return (
           <div key={key + '-sources'} className="mt-2 flex flex-wrap gap-1.5">
-            <span className="text-[10px] text-white/40 mr-1 self-center">Fonti:</span>
+            <span className="text-[10px] text-white/40 mr-1 self-center">{isEn ? 'Sources:' : 'Fonti:'}</span>
             {sources.map((s, idx) => (
               <span key={idx} className="px-2 py-0.5 rounded text-[10px] border border-white/10 bg-white/5 text-white/60">
                 {s.title || s.tag}
@@ -101,10 +117,19 @@ export default function CopilotMessage({
           </div>
         );
       }
+      // Le chips di follow-up sono renderizzate in coda al messaggio
+      // (fuori dall'ordine dei part), vedi sotto.
+      case 'data-followups':
+        return null;
       default:
         return null;
     }
   };
+
+  const followups =
+    message.role === 'assistant' && isLast && !busy
+      ? message.parts.find((p) => p.type === 'data-followups')?.data.items ?? []
+      : [];
 
   return (
     <div
@@ -114,11 +139,25 @@ export default function CopilotMessage({
           : 'mr-4 space-y-2'
       }
     >
-      {(message.parts as AnyPart[]).map((part, i) => renderPart(part, i))}
+      {message.parts.map((part, i) => renderPart(part, i))}
+      {followups.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-2">
+          {followups.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => onAsk(q)}
+              className="hairline rounded-full border bg-white/5 px-3 py-1.5 text-left text-[11px] text-white/70 transition-colors hover:bg-accent/15 hover:text-white"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
       {message.role === 'assistant' && (() => {
         const idx = messages.findIndex(m => m.id === message.id);
         const prevMsg = messages[idx - 1];
-        const partsText = (m: UIMessage | undefined) =>
+        const partsText = (m: CopilotUIMessage | undefined) =>
           (m?.parts ?? []).map((p) => (p.type === 'text' ? p.text : '')).join('');
         const userQ = prevMsg?.role === 'user' ? (partsText(prevMsg) || 'Unknown') : 'Unknown';
         const aiA = partsText(message);

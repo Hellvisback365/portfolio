@@ -10,6 +10,8 @@ const rootDir = join(__dirname, '..');
 const EMBEDDING_MODEL = 'Xenova/multilingual-e5-small';
 const RERANKER_MODEL = 'Xenova/ms-marco-MiniLM-L-6-v2';
 const TOP_K = 4;
+// Identico alla produzione (src/app/api/chat/route.ts: TOP_K = 10, nessun reranker).
+const TOP_K_PROD = 10;
 
 interface EvalCase {
   query: string;
@@ -45,7 +47,11 @@ async function main() {
   let rerankerHits = 0;
   let rerankerMrr = 0;
 
-  console.log(`\n🚀 Inizio Benchmark (${dataset.length} queries) -- Top K: ${TOP_K}\n`);
+  // Configurazione di PRODUZIONE: Hybrid top-k=10, nessun reranker.
+  let prodHits = 0;
+  let prodMrr = 0;
+
+  console.log(`\n🚀 Inizio Benchmark (${dataset.length} queries)\n`);
 
   for (let i = 0; i < dataset.length; i++) {
     const { query, expectedDocId } = dataset[i];
@@ -63,7 +69,15 @@ async function main() {
     // 2. Embeddings (E5)
     const out = await embedder([`query: ${query}`], { pooling: 'mean', normalize: true });
     const vec = (out.tolist() as number[][])[0];
-    
+
+    // 0. PRODUZIONE: identica a route.ts → Hybrid top-k=10, NESSUN reranker.
+    const prodResults = retriever.semanticAndFuse(lexRank, vec, TOP_K_PROD);
+    const prodIdx = prodResults.findIndex(r => r.docId === expectedDocId);
+    if (prodIdx !== -1) {
+      prodHits++;
+      prodMrr += 1 / (prodIdx + 1);
+    }
+
     // Hybrid Fusion (BM25 + Cosine)
     const hybridResults = retriever.semanticAndFuse(lexRank, vec, 8); // Recupera 8 per il reranker
     const hybridTop4 = hybridResults.slice(0, TOP_K);
@@ -91,20 +105,27 @@ async function main() {
 
   const n = dataset.length;
 
+  // La riga PRODUZIONE è quella che descrive il sistema realmente in esercizio.
   console.table({
-    "1. BM25 Only": {
-      "Hit Rate @ 4": `${((bm25Hits / n) * 100).toFixed(1)}%`,
-      "MRR @ 4": (bm25Mrr / n).toFixed(3)
+    "0. PRODUZIONE — Hybrid top-k=10 (no reranker)": {
+      "Hit Rate": `${((prodHits / n) * 100).toFixed(1)}%`,
+      "MRR": (prodMrr / n).toFixed(3)
     },
-    "2. Hybrid (BM25 + Cosine)": {
-      "Hit Rate @ 4": `${((hybridHits / n) * 100).toFixed(1)}%`,
-      "MRR @ 4": (hybridMrr / n).toFixed(3)
+    "1. BM25 Only @4": {
+      "Hit Rate": `${((bm25Hits / n) * 100).toFixed(1)}%`,
+      "MRR": (bm25Mrr / n).toFixed(3)
     },
-    "3. SOTA (Hybrid + Reranker)": {
-      "Hit Rate @ 4": `${((rerankerHits / n) * 100).toFixed(1)}%`,
-      "MRR @ 4": (rerankerMrr / n).toFixed(3)
+    "2. Hybrid BM25+Cosine @4": {
+      "Hit Rate": `${((hybridHits / n) * 100).toFixed(1)}%`,
+      "MRR": (hybridMrr / n).toFixed(3)
+    },
+    "3. Reranker @4 (benchmark-only, NON in produzione)": {
+      "Hit Rate": `${((rerankerHits / n) * 100).toFixed(1)}%`,
+      "MRR": (rerankerMrr / n).toFixed(3)
     }
   });
+
+  console.log('\nℹ️  La riga 0 (PRODUZIONE) è il numero da citare: rispecchia esattamente route.ts.');
   
   console.log('\n✅ Benchmark completato.');
 }

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { useAppStore } from '@/store/useAppStore';
+import type { CopilotUIMessage } from '@/lib/rag/copilot-message';
 import {
   embedQuery,
   getEmbedderState,
@@ -43,8 +44,6 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   ]);
 }
 
-type AnyPart = { type: string } & Record<string, unknown>;
-
 export function useCopilotChat() {
   const language = useAppStore((s) => s.language);
   const isEn = language === 'en';
@@ -60,8 +59,8 @@ export function useCopilotChat() {
   const processedTools = useRef<Set<string>>(new Set());
   const inFlightRef = useRef(false);
 
-  const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat' }), []);
-  const { messages, sendMessage, status, error } = useChat({ transport });
+  const transport = useMemo(() => new DefaultChatTransport<CopilotUIMessage>({ api: '/api/chat' }), []);
+  const { messages, sendMessage, status, error } = useChat<CopilotUIMessage>({ transport });
   const busy = status === 'submitted' || status === 'streaming';
 
   // Subscriptions & Warmup
@@ -129,11 +128,11 @@ export function useCopilotChat() {
       if (processedTools.current.has(message.id)) continue;
       
       let actionFound = false;
-      for (const part of message.parts as AnyPart[]) {
+      for (const part of message.parts) {
         if (part.type === 'data-uiAction') {
-          const actionData = part.data as { action?: string; target?: string };
+          const actionData = part.data;
           actionFound = true;
-          
+
           if (actionData.action === 'navigateToSection' && actionData.target) {
             flyToSection(actionData.target);
           } else if (actionData.action === 'showProject') {
@@ -162,14 +161,14 @@ export function useCopilotChat() {
             ? await withTimeout(embedQuery(text), 1500, null)
             : null;
 
-          sendMessage({ text }, { body: { queryVector } });
+          sendMessage({ text }, { body: { queryVector, language } });
         } finally {
           inFlightRef.current = false;
         }
       })();
       return true;
     },
-    [busy, sendMessage],
+    [busy, sendMessage, language],
   );
 
   const handleSuggestionClick = useCallback((q: string) => {

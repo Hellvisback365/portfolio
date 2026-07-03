@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { Langfuse } from 'langfuse';
 import { z } from 'zod';
 import { feedbackRatelimit } from '@/lib/ratelimit';
+import { getClientIp } from '@/lib/client-ip';
+import { checkBotId } from 'botid/server';
 
 const langfuse = new Langfuse({
   publicKey: process.env.LANGFUSE_PUBLIC_KEY?.replace(/^"|"$/g, '').trim(),
@@ -16,7 +18,14 @@ const feedbackSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const ip = req.headers.get('x-forwarded-for') ?? '127.0.0.1';
+    // BotID: il feedback è un segnale di qualità del dataset — i bot (anche
+    // verificati) non hanno motivo di votare le risposte.
+    const verification = await checkBotId();
+    if (verification.isBot) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+
+    const ip = getClientIp(req);
     const { success } = await feedbackRatelimit.limit(ip);
     if (!success) {
       return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });

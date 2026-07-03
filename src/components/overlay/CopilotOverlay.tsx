@@ -7,6 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import type { EmbedderState } from '@/lib/rag/embedder';
 import { useCopilotChat } from '@/hooks/useCopilotChat';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import CopilotMessage from '@/components/ui/copilot/CopilotMessage';
 import CopilotInput from '@/components/ui/copilot/CopilotInput';
 
@@ -50,6 +51,10 @@ export default function CopilotOverlay() {
   const [input, setInput] = useState('');
   const [feedbackGiven, setFeedbackGiven] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  // Focus trap + ripristino del focus + chiusura su Escape (pattern dialog).
+  useFocusTrap(panelRef, copilotOpen, () => setCopilotOpen(false));
 
   const {
     messages,
@@ -153,6 +158,8 @@ export default function CopilotOverlay() {
         {copilotOpen && (
           <motion.aside
             key="panel"
+            ref={panelRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={isEn ? 'Portfolio copilot' : 'Copilot del portfolio'}
@@ -202,8 +209,15 @@ export default function CopilotOverlay() {
               </div>
             </header>
 
-            {/* Messaggi */}
-            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm text-white/85">
+            {/* Messaggi — live region: lo screen reader annuncia le risposte in
+                arrivo. aria-busy durante lo streaming evita lo spam token-per-token. */}
+            <div
+              role="log"
+              aria-live="polite"
+              aria-atomic="false"
+              aria-busy={busy}
+              className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm text-white/85"
+            >
               {messages.length === 0 && (
                 <div className="flex h-full flex-col justify-end gap-3 pb-2">
                   <p className="text-white/55">
@@ -242,16 +256,20 @@ export default function CopilotOverlay() {
                   setCopilotOpen={setCopilotOpen}
                   feedbackGiven={feedbackGiven}
                   onFeedback={handleFeedback}
+                  isEn={isEn}
+                  onAsk={submit}
+                  isLast={message.id === messages[messages.length - 1]?.id}
+                  busy={busy}
                 />
               ))}
 
               {status === 'submitted' && (
-                <p className="font-mono text-[11px] text-white/40">
+                <p role="status" className="font-mono text-[11px] text-white/40">
                   <span className="animate-pulse">{isEn ? 'retrieval in progress…' : 'retrieval in corso…'}</span>
                 </p>
               )}
               {status === 'error' && (
-                <p className="rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2 text-xs text-red-200">
+                <p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2 text-xs text-red-200">
                   {prettyError(error, isEn)}
                 </p>
               )}

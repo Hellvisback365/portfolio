@@ -1,3 +1,6 @@
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- file CJS (module.exports)
+const { withBotId } = require('botid/next/config');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -6,11 +9,14 @@ const nextConfig = {
     remotePatterns: [],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-    formats: ['image/webp'],
+    formats: ['image/avif', 'image/webp'],
     qualities: [50, 70, 75, 80, 85, 90, 95, 100],
   },
   compiler: {
-    removeConsole: process.env.NODE_ENV === 'production',
+    // `info` resta anche in prod: veicola il banner console per gli sviluppatori
+    // curiosi (personalità) e la conferma dell'easter egg `sudo hire-me`.
+    removeConsole:
+      process.env.NODE_ENV === 'production' ? { exclude: ['error', 'info'] } : false,
   },
   async headers() {
     const isDev = process.env.NODE_ENV !== 'production';
@@ -24,7 +30,7 @@ const nextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            value: `default-src 'self'; script-src ${scriptSrc} https://va.vercel-scripts.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' https://formsubmit.co https://cloud.langfuse.com https://api.groq.com https://generativelanguage.googleapis.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net https://vitals.vercel-insights.com; img-src 'self' blob: data:; font-src 'self' data:; frame-src 'self' https://formsubmit.co;`,
+            value: `default-src 'self'; script-src ${scriptSrc} https://va.vercel-scripts.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' https://formsubmit.co https://cloud.langfuse.com https://api.groq.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net https://vitals.vercel-insights.com; img-src 'self' blob: data:; font-src 'self' data:; frame-src 'self' https://formsubmit.co;`,
           },
           {
             key: 'X-Content-Type-Options',
@@ -56,4 +62,4 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+module.exports = withBotId(nextConfig);
