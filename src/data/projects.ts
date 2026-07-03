@@ -10,6 +10,18 @@ export interface ProjectLink {
   type?: 'github' | 'live' | 'case-study';
 }
 
+/**
+ * Narrazione case-study (sfida → approccio → risultato): riorganizza fatti
+ * già presenti in longDescription/metrics — MAI aggiungere claim nuovi qui.
+ * Quando presente, il modal la mostra al posto della longDescription piatta
+ * (che resta la fonte per l'indice RAG).
+ */
+export interface ProjectCaseStudy {
+  challenge: { it: string; en: string };
+  approach: { it: string; en: string };
+  impact: { it: string; en: string };
+}
+
 export interface ProjectData {
   id: number;
   title: string;
@@ -17,6 +29,7 @@ export interface ProjectData {
   description: { it: string; en: string };
   image: string;
   longDescription: { it: string; en: string };
+  caseStudy?: ProjectCaseStudy;
   tags: ({ it: string; en: string } | string)[];
   timeline: { it: string; en: string } | string;
   role: { it: string; en: string } | string;
@@ -46,6 +59,20 @@ export const projects: ProjectData[] = [
       en: 'During the intensive selective bootcamp (48h) on a national scale (320 candidates), I contributed to the development of EnLexi in a 5-person team. '
         + 'EnLexi is a multi-source AI Sales Assistant for Engine S.p.A. I worked on the backend focusing on the retrieval pipeline and '
         + 'implementing hybrid search (BM25 + ChromaDB/FAISS), while also managing team organization and collaborating on the final presentation.',
+    },
+    caseStudy: {
+      challenge: {
+        it: 'Bootcamp selettivo nazionale (320 candidati) con una finestra di 48 ore: costruire in team di 5 un AI Sales Assistant multi-sorgente funzionante per Engine S.p.A., attiva nel Traffic Enforcement e nelle Smart City.',
+        en: 'National selective bootcamp (320 candidates) with a 48-hour window: build, in a team of 5, a working multi-source AI Sales Assistant for Engine S.p.A., active in Traffic Enforcement and Smart Cities.',
+      },
+      approach: {
+        it: 'Mi sono occupato del backend: pipeline di retrieval e ricerca ibrida (BM25 + ChromaDB/FAISS) su più sorgenti dati, curando in parallelo l\'organizzazione del team e la presentazione finale.',
+        en: 'I owned the backend: retrieval pipeline and hybrid search (BM25 + ChromaDB/FAISS) across multiple data sources, while also handling team organization and the final presentation.',
+      },
+      impact: {
+        it: 'EnLexi è arrivato in fondo alle 48 ore come prototipo dimostrabile, con la ricerca ibrida integrata end-to-end — un doppio ruolo tecnico e organizzativo in condizioni di pressione reale.',
+        en: 'EnLexi made it through the 48 hours as a demonstrable prototype with hybrid search integrated end-to-end — a dual technical and organizational role under real pressure.',
+      },
     },
     tags: ['Hackathon', 'Python', 'FastAPI', 'RAG', 'ChromaDB', 'FAISS'],
     timeline: { it: 'Giugno 2026', en: 'June 2026' },
@@ -77,6 +104,20 @@ export const projects: ProjectData[] = [
       en: 'During the PugliaHack 2026 hackathon (development window: 2 hours, Lovable platform), I independently developed TerraNode, '
         + 'a platform for smart agri-tourism in Puglia. The solution features distinct roles for tourists, farmers, and Public Administration, '
         + 'including experience booking, credit-based gamification, CO2 tracking, and real-time KPI dashboards.',
+    },
+    caseStudy: {
+      challenge: {
+        it: 'Una finestra di sviluppo di sole 2 ore per una piattaforma di smart agri-tourism completa, con tre ruoli distinti da servire: turisti, agricoltori e Pubblica Amministrazione.',
+        en: 'A development window of just 2 hours for a complete smart agri-tourism platform, with three distinct roles to serve: tourists, farmers, and Public Administration.',
+      },
+      approach: {
+        it: 'Sviluppo in autonomia su piattaforma Lovable con React 19 + Supabase (PostgreSQL): prenotazione di esperienze, gamification a crediti, tracciamento della CO2 e dashboard con KPI in tempo reale.',
+        en: 'Solo development on the Lovable platform with React 19 + Supabase (PostgreSQL): experience booking, credit-based gamification, CO2 tracking, and real-time KPI dashboards.',
+      },
+      impact: {
+        it: 'Una piattaforma multi-ruolo funzionante consegnata dentro le 2 ore — un esercizio estremo di prioritizzazione e di velocità di esecuzione con stack moderno.',
+        en: 'A working multi-role platform delivered within the 2 hours — an extreme exercise in prioritization and execution speed on a modern stack.',
+      },
     },
     tags: ['Hackathon', 'React 19', 'TailwindCSS', 'Supabase', 'Agri-tourism'],
     timeline: { it: 'Maggio 2026', en: 'May 2026' },
@@ -139,6 +180,20 @@ export const projects: ProjectData[] = [
         + 'coordinates specialized agents (Precision-Agent, Coverage-Agent) via an Aggregated-Agent. It includes a hybrid RAG system (BM25 + FAISS) evaluated on '
         + 'multiple metrics: Precision@K, Recall@K, Coverage and AvgPopularity@K.',
     },
+    caseStudy: {
+      challenge: {
+        it: 'I recommender ottimizzati sulla sola precisione tendono a riproporre il catalogo già popolare. Obiettivo della tesi: migliorare la novità delle raccomandazioni senza sacrificare la precisione — un trade-off multi-metrica.',
+        en: 'Recommenders optimized on precision alone tend to resurface the already-popular catalog. Thesis goal: improve recommendation novelty without sacrificing precision — a multi-metric trade-off.',
+      },
+      approach: {
+        it: 'Architettura multi-agente LLM orchestrata con LangGraph (Llama 3.2 3B via OpenRouter, temperatura 0.2): agenti specializzati Precision-Agent e Coverage-Agent coordinati da un Aggregated-Agent, con RAG ibrido BM25 + FAISS. Valutazione su MovieLens 1M (1.000.209 rating).',
+        en: 'LLM multi-agent architecture orchestrated with LangGraph (Llama 3.2 3B via OpenRouter, temperature 0.2): specialized Precision-Agent and Coverage-Agent coordinated by an Aggregated-Agent, with hybrid BM25 + FAISS RAG. Evaluated on MovieLens 1M (1,000,209 ratings).',
+      },
+      impact: {
+        it: '+12% di novità (AvgPopularity@K) pagando solo -0.5% di precisione rispetto al baseline massimizzato, misurato su Precision@K, Recall@K, Coverage e AvgPopularity@K.',
+        en: '+12% novelty (AvgPopularity@K) at a cost of only -0.5% precision versus the maximized baseline, measured on Precision@K, Recall@K, Coverage, and AvgPopularity@K.',
+      },
+    },
     tags: ['LangGraph', 'Multi-Agent', 'Recommender Systems', 'RAG', 'Thesis'],
     timeline: { it: 'Marzo–Giugno 2025 · 3 mesi', en: 'March–June 2025 · 3 months' },
     role: { it: 'AI Research Intern', en: 'AI Research Intern' },
@@ -172,6 +227,20 @@ export const projects: ProjectData[] = [
       en: 'Multidisciplinary hackathon in a 6-person team for VAR Group. We developed Zenith, an AI assistant to automate '
         + 'the corporate consulting process. I handled the backend pipeline: orchestration via n8n, integration with Google Gemini '
         + 'and storage on Google Drive. The prototype estimated a drastic reduction in processing times.',
+    },
+    caseStudy: {
+      challenge: {
+        it: 'Hackathon multidisciplinare per VAR Group: automatizzare un processo di consulenza aziendale che richiedeva giorni di lavorazione manuale per ogni report.',
+        en: 'Multidisciplinary hackathon for VAR Group: automate a corporate consulting process that required days of manual work per report.',
+      },
+      approach: {
+        it: 'In un team di 6 ho costruito la pipeline backend di Zenith: orchestrazione dei flussi con n8n, generazione con Google Gemini e archiviazione automatica su Google Drive.',
+        en: 'In a team of 6 I built Zenith\'s backend pipeline: flow orchestration with n8n, generation with Google Gemini, and automatic storage on Google Drive.',
+      },
+      impact: {
+        it: 'Il prototipo stimava una riduzione dei tempi di produzione dei report da 7 giorni a 1 — il collo di bottiglia della consulenza spostato dal lavoro manuale al workflow automatizzato.',
+        en: 'The prototype estimated a reduction in report production time from 7 days to 1 — consulting\'s bottleneck shifted from manual work to the automated workflow.',
+      },
     },
     tags: ['n8n', 'Gemini', 'API', 'Workflow Automation'],
     timeline: { it: 'Settembre–Novembre 2025', en: 'September–November 2025' },

@@ -2,12 +2,13 @@
 
 import { motion } from 'framer-motion';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ProjectData } from '@/data/projects';
 import Badge from '@/components/ui/Badge';
 import CTAButton from '@/components/ui/CTAButton';
 import { useAppStore } from '@/store/useAppStore';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { loc } from '@/lib/i18n';
 
 interface ProjectModalProps {
@@ -17,8 +18,14 @@ interface ProjectModalProps {
 
 export default function ProjectModal({ project, onClose }: ProjectModalProps) {
   const [imageLoaded, setImageLoaded] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const language = useAppStore((s) => s.language);
   const isEn = language === 'en';
+
+  // Focus trap + ripristino + chiusura su Escape (il modale era un keyboard trap:
+  // chiusura solo via backdrop/bottone). Le animazioni scale/y rispettano già
+  // reduced-motion via il <MotionConfig reducedMotion="user"> globale.
+  useFocusTrap(dialogRef, true, onClose);
 
   // Animation variants
   const backdropVariants = {
@@ -69,8 +76,13 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
       onClick={onClose}
     >
       <motion.div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="project-modal-title"
         variants={modalVariants}
-        className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#05060d]"
+        className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#05060d] outline-none"
         onClick={(e) => e.stopPropagation()}
         data-lenis-prevent="true"
       >
@@ -118,7 +130,7 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
             <p className="text-xs uppercase tracking-[0.35em] text-white/60">
               {typeof project.timeline !== 'string' ? (isEn ? project.timeline.en : project.timeline.it) : project.timeline}
             </p>
-            <h2 className="text-3xl font-semibold text-white">
+            <h2 id="project-modal-title" className="text-3xl font-semibold text-white">
               {loc(project.title, isEn)}
             </h2>
             <p className="text-base text-white/70">
@@ -129,13 +141,36 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
             </Badge>
           </motion.div>
           
-          <motion.p 
-            custom={1}
-            variants={contentVariants}
-            className="text-base text-white/80"
-          >
-            {isEn ? project.longDescription.en : project.longDescription.it}
-          </motion.p>
+          {project.caseStudy ? (
+            /* Narrazione case-study (sfida → approccio → risultato): stessa
+               sostanza della longDescription, struttura da recruiter. */
+            <motion.div custom={1} variants={contentVariants} className="space-y-5">
+              {(
+                [
+                  { key: 'challenge', it: 'La sfida', en: 'The challenge' },
+                  { key: 'approach', it: 'L\'approccio', en: 'The approach' },
+                  { key: 'impact', it: 'Il risultato', en: 'The impact' },
+                ] as const
+              ).map(({ key, it, en }) => (
+                <div key={key} className="border-l-2 border-accent/30 pl-4">
+                  <p className="mb-1 font-mono text-[0.62rem] uppercase tracking-[0.35em] text-accent-soft">
+                    {isEn ? en : it}
+                  </p>
+                  <p className="text-base text-white/80">
+                    {isEn ? project.caseStudy![key].en : project.caseStudy![key].it}
+                  </p>
+                </div>
+              ))}
+            </motion.div>
+          ) : (
+            <motion.p
+              custom={1}
+              variants={contentVariants}
+              className="text-base text-white/80"
+            >
+              {isEn ? project.longDescription.en : project.longDescription.it}
+            </motion.p>
+          )}
           
           <motion.div 
             custom={2}

@@ -7,6 +7,7 @@ import {
   FiMessageCircle, FiGlobe, FiGithub, FiLinkedin, FiCornerDownLeft, FiCheck,
 } from 'react-icons/fi';
 import { useAppStore } from '@/store/useAppStore';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface Command {
   id: string;
@@ -15,6 +16,8 @@ interface Command {
   icon: ReactNode;
   keywords: string;
   run: () => void;
+  /** Easter egg: non compare nella lista di default, solo se cercato. */
+  hidden?: boolean;
 }
 
 /**
@@ -28,7 +31,11 @@ export default function CommandPalette() {
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+
+  // Focus trap + ripristino del focus alla chiusura (l'Esc è già gestito sotto).
+  useFocusTrap(dialogRef, open);
 
   const flyToSection = useAppStore((s) => s.flyToSection);
   const setCopilotOpen = useAppStore((s) => s.setCopilotOpen);
@@ -76,6 +83,22 @@ export default function CommandPalette() {
         run: () => { window.open('https://www.linkedin.com/in/vitopiccolini/', '_blank', 'noopener'); setOpen(false); },
       },
       {
+        id: 'sudo',
+        label: 'sudo hire-me',
+        hint: 'root',
+        icon: <FiZap />,
+        keywords: 'sudo hire me hireme assumimi assumi root admin easter',
+        hidden: true,
+        run: () => {
+          console.info(
+            '%c✔ permission granted — recruiter mode enabled',
+            'color:#34d399;font-family:monospace;font-size:12px',
+          );
+          flyToSection('contact');
+          setOpen(false);
+        },
+      },
+      {
         id: 'email',
         label: isEn ? 'Copy / send email' : 'Copia / invia email',
         hint: '@',
@@ -95,7 +118,7 @@ export default function CommandPalette() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return commands;
+    if (!q) return commands.filter((c) => !c.hidden);
     return commands.filter((c) => (c.label + ' ' + c.keywords).toLowerCase().includes(q));
   }, [query, commands]);
 
@@ -145,7 +168,7 @@ export default function CommandPalette() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={isEn ? 'Open command palette' : 'Apri la command palette'}
-        className="glass-panel fixed bottom-5 left-5 z-40 hidden h-9 items-center gap-2 rounded-full px-3 text-[11px] text-white/55 transition-colors hover:text-white sm:flex"
+        className="glass-panel fixed bottom-5 left-5 z-40 flex h-9 items-center gap-2 rounded-full px-3 text-[11px] text-white/55 transition-colors hover:text-white"
       >
         <FiSearch className="h-3.5 w-3.5" />
         <span className="font-mono tracking-wide">{isEn ? 'Menu' : 'Menu'}</span>
@@ -169,6 +192,8 @@ export default function CommandPalette() {
               aria-hidden="true"
             />
             <motion.div
+              ref={dialogRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label={isEn ? 'Command palette' : 'Command palette'}

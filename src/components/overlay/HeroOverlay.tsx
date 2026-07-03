@@ -4,7 +4,27 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
 import Magnetic from '@/components/ui/Magnetic';
 
-const STACK = ['Python', 'LangGraph', 'RAG ibrido · BM25 + FAISS', 'React · Next.js', 'n8n'];
+const STACK = ['Python', 'LangGraph', 'RAG ibrido · BM25 + e5', 'React · Next.js', 'n8n'];
+
+const NAME = 'Vito Piccolini';
+
+/**
+ * Reveal cinetico del nome: stagger per carattere con blur→fuoco.
+ * Sotto reduced-motion si renderizza il testo statico (niente stagger).
+ */
+const nameContainer = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.032, delayChildren: 0.35 } },
+};
+const nameChar = {
+  hidden: { opacity: 0, y: 16, filter: 'blur(10px)' },
+  show: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] as const },
+  },
+};
 
 /**
  * La hero è una tesi: nome, una frase che dice cosa costruisci,
@@ -30,9 +50,37 @@ export default function HeroOverlay() {
         >
           <p className="eyebrow">AI Engineer — RecSys · RAG · Agents</p>
 
-          <h1 className="text-5xl font-extralight leading-[1.05] tracking-[-0.03em] text-white sm:text-6xl md:text-7xl">
-            Vito Piccolini
-            <span className="text-accent">.</span>
+          <h1
+            aria-label={NAME}
+            className="text-5xl font-extralight leading-[1.05] tracking-[-0.03em] text-white sm:text-6xl md:text-7xl"
+          >
+            {reduced ? (
+              <>
+                {NAME}
+                <span className="text-accent">.</span>
+              </>
+            ) : (
+              <motion.span
+                aria-hidden="true"
+                variants={nameContainer}
+                initial="hidden"
+                animate="show"
+                className="inline-block"
+              >
+                {NAME.split('').map((ch, i) => (
+                  <motion.span
+                    key={i}
+                    variants={nameChar}
+                    className="inline-block whitespace-pre will-change-transform"
+                  >
+                    {ch}
+                  </motion.span>
+                ))}
+                <motion.span variants={nameChar} className="inline-block text-accent">
+                  .
+                </motion.span>
+              </motion.span>
+            )}
           </h1>
 
           <p className="max-w-xl text-balance text-base font-light leading-relaxed text-[var(--text-secondary)] sm:text-lg">

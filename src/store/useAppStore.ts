@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { flushSync } from 'react-dom';
 
 /**
  * Due canali, una sola dipendenza:
@@ -44,7 +45,25 @@ export const useAppStore = create<AppState>((set) => ({
   copilotOpen: false,
   setCopilotOpen: (open) => set({ copilotOpen: open }),
   language: 'it',
-  setLanguage: (lang) => set({ language: lang }),
+  // Il cambio lingua ridisegna tutta la copy della pagina: una View Transition
+  // same-document (Baseline 2025) la trasforma da "scatto" a cross-fade.
+  // Progressive enhancement: senza supporto o con reduced-motion → swap secco.
+  setLanguage: (lang) => {
+    const apply = () => set({ language: lang });
+    if (
+      typeof document !== 'undefined' &&
+      'startViewTransition' in document &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      document.startViewTransition(() => {
+        // Il browser fotografa il "prima" e il "dopo": il DOM nuovo deve
+        // esistere già dentro la callback → flush sincrono del render React.
+        flushSync(apply);
+      });
+    } else {
+      apply();
+    }
+  },
   flyToSection: (section) => {
     if (typeof window === 'undefined') return;
     window.dispatchEvent(

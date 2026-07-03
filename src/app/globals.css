@@ -42,7 +42,9 @@
   --glass-border-hover: rgb(100 168 255 / 0.35);
   --text-primary: #f2f6ff;
   --text-secondary: rgb(214 226 255 / 0.72);
-  --text-muted: rgb(214 226 255 / 0.4);
+  /* Alzato da 0.4 → 0.6: a 0.4 su --color-ink restava sotto il 4.5:1 di WCAG AA
+     per il testo piccolo (lista stack hero, footer). Tinta ink-blue invariata. */
+  --text-muted: rgb(214 226 255 / 0.6);
 }
 
 html,
@@ -161,6 +163,27 @@ body {
   from { opacity: 0; transform: translateY(26px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ─── Il canvas monta async (dynamic, ssr:false): entra in dissolvenza,
+       niente "pop" del campo particelle sopra il fondale ─── */
+.canvas-fade canvas {
+  animation: canvas-in 1.1s ease both;
+}
+@keyframes canvas-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ─── View Transitions (cambio lingua): cross-fade breve, non teatrale ─── */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+  animation-timing-function: ease;
+}
+
+/* ─── Tipografia: a capo bilanciato sui titoli, niente orfani nei paragrafi ─── */
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
 
 /* ─── iOS input zoom fix ─── */
 input, select, textarea { font-size: 16px; }

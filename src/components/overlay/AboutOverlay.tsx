@@ -123,7 +123,7 @@ export default function AboutOverlay() {
                       alt={portraitImages[currentImgIndex].label}
                       fill
                       priority={currentImgIndex === 0}
-                      quality={95}
+                      quality={80}
                       sizes="(max-width: 1024px) 100vw, 50vw"
                       className="object-contain p-2 pb-12 sm:pb-2" // Spazio in basso per le etichette su mobile
                     />

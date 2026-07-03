@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { MotionConfig } from 'framer-motion';
 import { ReactLenis, useLenis } from 'lenis/react';
 import HtmlOverlay from '@/components/overlay/HtmlOverlay';
 import NavigationOverlay from '@/components/overlay/NavigationOverlay';
@@ -88,12 +89,13 @@ function PointerBridge() {
 
 export default function Home() {
   return (
+    <MotionConfig reducedMotion="user">
     <ReactLenis root options={{ lerp: 0.08, wheelMultiplier: 1 }}>
       <ScrollBridge />
       <PointerBridge />
       <div className="relative w-full">
         {/* Sfondo 3D fisso */}
-        <div className="fixed inset-0 z-0 h-dvh w-screen" aria-hidden="true">
+        <div className="canvas-fade fixed inset-0 z-0 h-dvh w-screen" aria-hidden="true">
           <Experience />
           {/* Vignettatura: lega i punti al fondale e protegge la leggibilità */}
           <div
@@ -106,9 +108,9 @@ export default function Home() {
         </div>
 
         {/* Contenuto DOM scrollabile */}
-        <div className="relative z-10 w-full">
+        <main id="main" tabIndex={-1} className="relative z-10 w-full outline-none">
           <HtmlOverlay />
-        </div>
+        </main>
 
         {/* Layer fissi */}
         <NavigationOverlay />
@@ -116,5 +118,6 @@ export default function Home() {
         <CopilotOverlay />
       </div>
     </ReactLenis>
+    </MotionConfig>
   );
 }

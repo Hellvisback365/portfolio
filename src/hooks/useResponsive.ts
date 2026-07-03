@@ -12,11 +12,11 @@ import { useState, useEffect } from 'react';
  * - breakpoint: current breakpoint as string ('xs', 'sm', 'md', 'lg', 'xl', '2xl')
  */
 export function useResponsive() {
-  // Initialize with a default for server-side rendering
-  const [screenSize, setScreenSize] = useState({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1024,
-    height: typeof window !== 'undefined' ? window.innerHeight : 768,
-  });
+  // Default SSR-safe: lo STESSO valore su server e al primo render client, così
+  // non c'è hydration mismatch (leggere window.innerWidth nell'initializer dava
+  // server=1024 / client=larghezza reale → es. textarea rows 6 vs 4 su mobile).
+  // I valori reali arrivano subito dopo il mount tramite l'effetto qui sotto.
+  const [screenSize, setScreenSize] = useState({ width: 1024, height: 768 });
 
   // Update screen size on resize
   useEffect(() => {

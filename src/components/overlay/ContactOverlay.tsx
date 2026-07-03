@@ -106,6 +106,7 @@ export default function ContactOverlay() {
           <AnimatePresence>
             {submitSuccess && (
               <motion.div
+                role="status"
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
@@ -126,6 +127,7 @@ export default function ContactOverlay() {
           <AnimatePresence>
             {submitError && (
               <motion.div
+                role="alert"
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
