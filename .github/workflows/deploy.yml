@@ -17,12 +17,13 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-      
+        uses: actions/checkout@v5
+
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          # Allineato a engines (22.x) e al runtime Vercel
+          node-version: '22'
           cache: 'npm'
       
       - name: Install dependencies
@@ -39,9 +40,3 @@ jobs:
       
       - name: Build
         run: npm run build
-      
-      - name: Cache build
-        uses: actions/cache@v4
-        with:
-          path: .next
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}

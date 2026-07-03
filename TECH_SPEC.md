@@ -34,8 +34,8 @@ Un Cross-Encoder (`ms-marco-MiniLM`) è stato valutato e benchmarkato in locale:
 - **TTS** (`useSpeechSynthesis`): attivo di default, **seleziona la voce neurale migliore** disponibile sul dispositivo (Natural/Neural/Google/online) con chunking per frasi (evita il taglio di Chrome sui testi lunghi); toggle 🔊 nell'header del copilot. Niente TTS cloud (vedi esclusioni nel README).
 
 ## Valutazione
-- **Retrieval:** `npm run rag:eval` (Hit Rate / MRR). Numeri reali della pipeline Hybrid in produzione: **Hit Rate 70.0%, MRR 0.454**.
-- **Generazione:** `npm run rag:judge` (LLM-as-a-Judge per la faithfulness). Il giudice usa un provider distinto dal generatore (`@ai-sdk/deepseek`, solo offline) per evitare bias di auto-valutazione.
+- **Retrieval:** `npm run rag:eval` (Hit Rate / MRR su gold set derivato dai dati reali, 22 query). Riga primaria = pipeline di **produzione** (Hybrid top-k=10, no reranker): **Hit Rate 100%, MRR 0.947** *(run 2026-07-03, modelli gpt-oss)*. Le righe @4/reranker restano a scopo comparativo.
+- **Generazione:** `npm run rag:judge` (LLM-as-a-Judge): il generatore è **il modello di produzione** (Groq `gpt-oss-120b` via `getProviders().chat`), il giudice un provider distinto (`@ai-sdk/deepseek`, solo offline) per evitare bias di auto-valutazione. Ultima run (2026-07-03, 10 query, rubric 1–5): **Faithfulness 100%, Relevance 100%**.
 - **Unit:** Vitest su BM25 e Hybrid Retriever.
 
 ## Lint & CI
